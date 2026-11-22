@@ -19,20 +19,22 @@ from src.services.lms_bridge import LMSClientService
 from src.services.cognitive_search import qdrant_service
 
 
-def test_status_routes_registered():
+def test_status_routes_registered(registered_paths: set[str]):
     """Verify that the ingest status endpoint exists under both /v1 and /api prefixes."""
-    paths = app.openapi()["paths"]
-    assert "/v1/ingest/status/{lesson_id}" in paths
-    assert "/api/ingest/status/{lesson_id}" in paths
+    assert "/v1/ingest/status/{lesson_id}" in registered_paths
+    assert "/api/ingest/status/{lesson_id}" in registered_paths
 
 
 @pytest.mark.asyncio
 async def test_get_status_invalid_lesson_id():
-    """Verify path traversal / injection attempt is blocked with 400."""
+    """Verify path traversal / injection attempt is blocked with 400 (or 404 when containing slash)."""
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://localhost") as client:
-        resp = await client.get("/v1/ingest/status/bad@id!slash/test")
-        assert resp.status_code == 404 or resp.status_code == 400
+        resp = await client.get("/v1/ingest/status/bad@id!inject")
+        assert resp.status_code == 400
+
+        resp_slash = await client.get("/v1/ingest/status/bad@id!slash/test")
+        assert resp_slash.status_code == 404
 
 
 @pytest.mark.asyncio

@@ -4,13 +4,16 @@ Uses Gemini Vision to inspect ERP screenshots, understand UI state, and predict 
 for hardware-level mouse clicks, text inputs, and keyboard navigation.
 """
 
+from __future__ import annotations
+
 import asyncio
 import base64
 import json
-from typing import Any, Optional
+from typing import TYPE_CHECKING, Any, Optional
 import structlog
-from google import genai
-from google.genai import types
+
+if TYPE_CHECKING:
+    from google import genai
 
 from src.core.config import settings
 from src.core.prompts import (
@@ -42,6 +45,8 @@ class VisionGroundingService:
 
     def initialize(self) -> None:
         try:
+            from google import genai
+
             self._client = genai.Client(api_key=settings.GEMINI_API_KEY)
             logger.info("Vision Grounding Service initialized successfully")
         except Exception as e:
@@ -81,6 +86,8 @@ class VisionGroundingService:
         )
 
         try:
+            from google.genai import types
+
             resp = await asyncio.wait_for(
                 asyncio.to_thread(
                     self._client.models.generate_content,
@@ -149,6 +156,8 @@ class VisionGroundingService:
             elements_text="\n".join(elements_text) if elements_text else "No elements found",
         )
         try:
+            from google.genai import types
+
             resp = await asyncio.wait_for(
                 asyncio.to_thread(
                     self._client.models.generate_content,

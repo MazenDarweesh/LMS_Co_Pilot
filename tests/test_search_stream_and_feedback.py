@@ -149,7 +149,15 @@ async def test_search_stream_client_disconnect_abort(sample_user_context):
     mock_req = MagicMock()
     mock_req.is_disconnected = AsyncMock(return_value=True)
 
-    with patch("src.services.cognitive_search.search_service.qdrant_service.hybrid_search", new_callable=AsyncMock) as mock_qdrant, \
+    mock_chunk = MagicMock()
+    mock_chunk.text = "خطوات إضافة صنف جديد "
+    mock_chunk.usage_metadata = None
+    mock_gemini = MagicMock()
+    mock_gemini.models.generate_content_stream.return_value = iter([mock_chunk])
+
+    with patch("src.services.cognitive_search.search_service.semantic_cache_service.lookup", new_callable=AsyncMock, return_value=None), \
+         patch.object(search_service, "_gemini_client", mock_gemini), \
+         patch("src.services.cognitive_search.search_service.qdrant_service.hybrid_search", new_callable=AsyncMock) as mock_qdrant, \
          patch("src.services.cognitive_search.search_service.reranker_service.rerank", new_callable=AsyncMock) as mock_reranker, \
          patch("src.services.cognitive_search.search_service.embedding_service.get_both_embeddings", new_callable=AsyncMock) as mock_embed:
 

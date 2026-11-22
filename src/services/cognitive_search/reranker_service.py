@@ -9,11 +9,16 @@ Best Practices Applied (2026):
 - Configurable model name and cache dir via settings.
 """
 
+from __future__ import annotations
+
 import asyncio
+from typing import TYPE_CHECKING
 import structlog
-from flashrank import Ranker, RerankRequest
 
 from src.core.config import settings
+
+if TYPE_CHECKING:
+    from flashrank import Ranker
 
 logger = structlog.get_logger()
 
@@ -45,6 +50,8 @@ class RerankerService:
                 return
 
             def _load():
+                from flashrank import Ranker, RerankRequest
+
                 ranker = Ranker(
                     model_name=settings.RERANKER_MODEL_NAME,
                     cache_dir=settings.RERANKER_CACHE_DIR,
@@ -112,6 +119,8 @@ class RerankerService:
         ]
 
         def _do_rerank() -> list[dict]:
+            from flashrank import RerankRequest
+
             req = RerankRequest(query=query, passages=flash_passages)
             return self._ranker.rerank(req)
 

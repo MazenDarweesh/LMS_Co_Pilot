@@ -242,7 +242,7 @@ async def test_extract_form_fields_retries_transient_503_and_429_with_jitter(mon
     assert 3.0 <= sleep_delays[1] <= 3.8
     assert res["fields"]["StoreID"] == "مخزن خامات"
 
-    # 2. Non-transient 400 fails fast without retries
+    # 2. Non-transient 400 fails fast without retries and returns structured failure diagnostics
     sleep_delays.clear()
     mock_client_400 = MagicMock()
     mock_client_400.models.generate_content.side_effect = ValueError("400 INVALID_ARGUMENT")
@@ -253,9 +253,11 @@ async def test_extract_form_fields_retries_transient_503_and_429_with_jitter(mon
     )
     assert mock_client_400.models.generate_content.call_count == 1
     assert sleep_delays == []
-    assert res_400 == {}
+    assert res_400.get("_extraction_failed") is True
+    assert "400 INVALID_ARGUMENT" in str(res_400.get("_error", ""))
+    assert isinstance(res_400.get("_elapsed_ms"), float)
 
-    # 3. Exhausts all 3 attempts on persistent 429 and returns {} cleanly
+    # 3. Exhausts all 3 attempts on persistent 429 and returns structured failure diagnostics
     sleep_delays.clear()
     mock_client_429 = MagicMock()
     mock_client_429.models.generate_content.side_effect = RuntimeError("429 RESOURCE_EXHAUSTED")
@@ -266,7 +268,9 @@ async def test_extract_form_fields_retries_transient_503_and_429_with_jitter(mon
     )
     assert mock_client_429.models.generate_content.call_count == 3
     assert len(sleep_delays) == 2
-    assert res_429 == {}
+    assert res_429.get("_extraction_failed") is True
+    assert "429 RESOURCE_EXHAUSTED" in str(res_429.get("_error", ""))
+    assert isinstance(res_429.get("_elapsed_ms"), float)
 
 
 @pytest.mark.asyncio

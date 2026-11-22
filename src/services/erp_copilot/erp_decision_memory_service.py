@@ -18,24 +18,18 @@ Safety rules:
 - Every failure is logged and degrades to "no memory" — routing itself never breaks.
 """
 
+from __future__ import annotations
+
 import hashlib
 import time
+from typing import TYPE_CHECKING
 import uuid
 
 import asyncpg
 import structlog
-from qdrant_client.models import (
-    Distance,
-    FieldCondition,
-    Filter,
-    IntegerIndexParams,
-    KeywordIndexParams,
-    MatchValue,
-    PointIdsList,
-    PointStruct,
-    Range,
-    VectorParams,
-)
+
+if TYPE_CHECKING:
+    from qdrant_client.models import PointStruct
 
 from src.core.config import settings
 from src.models.erp_models import NavCandidateIn, NavResolution
@@ -87,6 +81,8 @@ class ErpDecisionMemoryService:
             return
         client = self._qdrant_service.client
         if not await client.collection_exists(self.collection_name):
+            from qdrant_client.models import Distance, IntegerIndexParams, KeywordIndexParams, VectorParams
+
             await client.create_collection(
                 collection_name=self.collection_name,
                 vectors_config=VectorParams(size=1024, distance=Distance.COSINE),
@@ -114,6 +110,8 @@ class ErpDecisionMemoryService:
         if not self.ready:
             return None
         try:
+            from qdrant_client.models import FieldCondition, Filter, MatchValue, Range
+
             vector = await self._embedding_service.get_dense_embedding(query)
             cutoff = int(time.time()) - self.ttl_seconds
             results = await self._qdrant_service.client.query_points(
@@ -202,6 +200,8 @@ class ErpDecisionMemoryService:
             if outcome == "applied":
                 await self._remember(decision_id, tenant_id, row)
             else:
+                from qdrant_client.models import PointIdsList
+
                 point_ids = [decision_id] + ([row["matched_point_id"]] if row["matched_point_id"] else [])
                 await self._qdrant_service.client.delete(
                     collection_name=self.collection_name,
@@ -213,6 +213,8 @@ class ErpDecisionMemoryService:
         return True
 
     async def _remember(self, decision_id: str, tenant_id: str, row: asyncpg.Record) -> None:
+        from qdrant_client.models import PointStruct
+
         resolution = NavResolution.model_validate(row["decision"])
         # Only actionable, confident decisions are worth remembering.
         if resolution.decision != "go" or resolution.intent not in ("action", "navigate"):

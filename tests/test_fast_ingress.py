@@ -534,17 +534,25 @@ async def test_sync_and_reingest_lesson_concurrency_lock():
     lock = await _get_lesson_ingest_lock("lesson_race_123")
     assert isinstance(lock, asyncio.Lock)
 
-    # Test lock serialization
+    # Test deterministic lock serialization via Event coordination
     execution_order = []
+    task1_acquired = asyncio.Event()
 
-    async def mock_task(task_id: int, sleep_sec: float):
+    async def mock_task_1():
         async with lock:
-            execution_order.append(f"start_{task_id}")
-            await asyncio.sleep(sleep_sec)
-            execution_order.append(f"end_{task_id}")
+            execution_order.append("start_1")
+            task1_acquired.set()
+            await asyncio.sleep(0.005)
+            execution_order.append("end_1")
+
+    async def mock_task_2():
+        await task1_acquired.wait()
+        async with lock:
+            execution_order.append("start_2")
+            execution_order.append("end_2")
 
     # Launch two tasks concurrently on the same lock
-    await asyncio.gather(mock_task(1, 0.05), mock_task(2, 0.01))
+    await asyncio.gather(mock_task_1(), mock_task_2())
 
     # Task 1 must complete before Task 2 starts, proving serialization
     assert execution_order == ["start_1", "end_1", "start_2", "end_2"]

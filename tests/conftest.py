@@ -133,6 +133,23 @@ def student_headers() -> dict:
     return {"Authorization": f"Bearer {make_jwt_token(role='Student')}"}
 
 
+@pytest.fixture(scope="session")
+def registered_paths() -> set[str]:
+    """Collects all mounted FastAPI route paths without building full OpenAPI JSON."""
+    from src.main import app
+
+    paths: set[str] = set()
+    for route in app.routes:
+        if hasattr(route, "path"):
+            paths.add(route.path)
+        elif hasattr(route, "effective_route_contexts"):
+            for ctx in route.effective_route_contexts():
+                target = ctx[0] if isinstance(ctx, tuple) else getattr(ctx, "route", ctx)
+                if hasattr(target, "path"):
+                    paths.add(target.path)
+    return paths
+
+
 @pytest.fixture(autouse=True)
 def _prevent_live_gemini_in_unit_tests(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch):
     """يمنع اختبارات الوحدة (tests/unit) من فتح اتصال شبكي حي بـ Gemini API عن طريق الخطأ."""

@@ -8,10 +8,7 @@ zero hardcoded secrets.
 
 from __future__ import annotations
 
-from langchain_anthropic import ChatAnthropic
 from langchain_core.language_models.chat_models import BaseChatModel
-from langchain_google_genai import ChatGoogleGenerativeAI
-from langchain_groq import ChatGroq
 import structlog
 
 from src.core.config import settings
@@ -86,14 +83,20 @@ def build_chat_model(
 
     if resolved_provider == "google":
         api_key = _require_api_key(settings.GEMINI_API_KEY, "GEMINI_API_KEY", "google")
+        from langchain_google_genai import ChatGoogleGenerativeAI
+
         logger.debug("Building Google chat model", provider="google", model=resolved_model)
         return ChatGoogleGenerativeAI(api_key=api_key, **kwargs)
 
     if resolved_provider == "groq":
         api_key = _require_api_key(settings.GROQ_API_KEY, "GROQ_API_KEY", "groq")
+        from langchain_groq import ChatGroq
+
         logger.debug("Building Groq chat model", provider="groq", model=resolved_model)
         return ChatGroq(api_key=api_key, **kwargs)
 
     api_key = _require_api_key(settings.ANTHROPIC_API_KEY, "ANTHROPIC_API_KEY", "anthropic")
+    from langchain_anthropic import ChatAnthropic
+
     logger.debug("Building Anthropic chat model", provider="anthropic", model=resolved_model)
     return ChatAnthropic(api_key=api_key, **kwargs)

@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from src.core.prompts import (
     get_erp_control_roles_prompt,
     get_erp_leftover_resolution_prompt,
@@ -6,10 +8,11 @@ from src.core.prompts import (
 import asyncio
 import json
 import re
-from typing import Any
+from typing import TYPE_CHECKING, Any
 import structlog
-from google import genai
-from google.genai import types
+
+if TYPE_CHECKING:
+    from google import genai
 
 from src.core.config import settings
 from src.models.erp_models import (
@@ -512,6 +515,8 @@ class ErpService:
     def initialize(self) -> None:
         """تهيئة الخدمة وربط عميل Gemini عند بدء تشغيل الـ FastAPI Lifespan"""
         try:
+            from google import genai
+
             self._gemini_client = genai.Client(api_key=settings.GEMINI_API_KEY)
             logger.info("ERP Service initialized successfully ✅")
         except Exception as e:
@@ -520,6 +525,8 @@ class ErpService:
 
     async def _generate_json(self, prompt: str, timeout: float = 12.0) -> Any:
         """Single Gemini JSON call shared by every ERP routing prompt (DRY)."""
+        from google.genai import types
+
         resp = await asyncio.wait_for(
             asyncio.to_thread(
                 self._gemini_client.models.generate_content,

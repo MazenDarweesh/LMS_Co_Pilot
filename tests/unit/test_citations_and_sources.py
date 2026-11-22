@@ -147,12 +147,10 @@ def test_search_request_skip_cache_aliases():
     assert req4.skip_cache is False
 
 
-def test_admin_cache_clear_dual_routes_registered():
+def test_admin_cache_clear_dual_routes_registered(registered_paths: set[str]):
     """Verify /admin/cache/clear is registered under both /v1 and /api."""
-    from src.main import app
-    paths = app.openapi()["paths"]
-    assert "/v1/admin/cache/clear" in paths
-    assert "/api/admin/cache/clear" in paths
+    assert "/v1/admin/cache/clear" in registered_paths
+    assert "/api/admin/cache/clear" in registered_paths
 
 
 def test_search_response_provenance_and_latency():

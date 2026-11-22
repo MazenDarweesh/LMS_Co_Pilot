@@ -123,21 +123,21 @@ def test_startup_and_content_metrics():
 
 
 @pytest.mark.asyncio
-async def test_readiness_probe_endpoints():
+async def test_readiness_probe_endpoints(monkeypatch: pytest.MonkeyPatch):
     """Verify /ready, /v1/ready, /api/ready return 503 when not ready, and 200 when ready."""
     async with AsyncClient(
         transport=ASGITransport(app=app),
         base_url="http://localhost",
     ) as client:
         # 1. Test unready state
-        app.state.is_ready = False
+        monkeypatch.setattr(app.state, "is_ready", False, raising=False)
         res_unready = await client.get("/ready")
         assert res_unready.status_code == 503
         assert res_unready.json()["ready"] is False
 
         # 2. Test ready state
-        app.state.is_ready = True
-        app.state.startup_duration = 3.5
+        monkeypatch.setattr(app.state, "is_ready", True, raising=False)
+        monkeypatch.setattr(app.state, "startup_duration", 3.5, raising=False)
         for endpoint in ["/ready", "/v1/ready", "/api/ready"]:
             res_ready = await client.get(endpoint)
             assert res_ready.status_code == 200

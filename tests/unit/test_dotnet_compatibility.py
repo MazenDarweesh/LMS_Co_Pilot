@@ -10,26 +10,23 @@ Verifies that the Python AI Co-Pilot engine strictly satisfies the contract:
 5. TokenClaims handles Id/sub/nameid and string/array Role claims.
 """
 import pytest
-from src.main import app
 from src.models.schemas import QuizOption, QuizQuestion, GeneratedQuiz, GeneratedSummary, WebhookPayload
 from src.models.auth_models import TokenClaims
 
 
-def test_dual_routes_registered_in_fastapi():
+def test_dual_routes_registered_in_fastapi(registered_paths: set[str]):
     """Verify that endpoints exist under both /v1 and /api prefixes."""
-    paths = app.openapi()["paths"]
-    
     # Quiz endpoint
-    assert "/v1/admin/lessons/{lesson_id}/generate-quiz" in paths
-    assert "/api/admin/lessons/{lesson_id}/generate-quiz" in paths
-    
+    assert "/v1/admin/lessons/{lesson_id}/generate-quiz" in registered_paths
+    assert "/api/admin/lessons/{lesson_id}/generate-quiz" in registered_paths
+
     # Summary endpoint
-    assert "/v1/admin/lessons/{lesson_id}/generate-summary" in paths
-    assert "/api/admin/lessons/{lesson_id}/generate-summary" in paths
-    
+    assert "/v1/admin/lessons/{lesson_id}/generate-summary" in registered_paths
+    assert "/api/admin/lessons/{lesson_id}/generate-summary" in registered_paths
+
     # Webhook endpoint
-    assert "/v1/webhooks/lesson-updated" in paths
-    assert "/api/webhooks/lesson-updated" in paths
+    assert "/v1/webhooks/lesson-updated" in registered_paths
+    assert "/api/webhooks/lesson-updated" in registered_paths
 
 
 def test_quiz_dto_compatibility_fields():

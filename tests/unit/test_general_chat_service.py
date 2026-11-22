@@ -13,20 +13,18 @@ Covers:
 from __future__ import annotations
 
 import json
+import sys
 import time
+import types
 from typing import Any
 from unittest.mock import AsyncMock
 
 from fastapi.testclient import TestClient
-from langchain_anthropic import ChatAnthropic
 from langchain_core.messages import AIMessageChunk, HumanMessage, SystemMessage
 from langchain_core.tools import StructuredTool
-from langchain_google_genai import ChatGoogleGenerativeAI
-from langchain_groq import ChatGroq
 import pytest
 
 from src.core.config import Settings, settings
-from src.main import app
 from src.models.erp_models import NavCandidateIn, NavResolution, NavScored
 from src.models.mcp_chat_models import ChatHistoryMessage, ErpChatStreamRequest
 from src.models.search_models import SearchResponse, SourceItem
@@ -34,6 +32,7 @@ from src.services.erp_copilot.agentic_stepper.session_telemetry import read_sess
 from src.services.erp_copilot.mcp.chat_service import UnifiedChatService, unified_chat_service
 from src.services.erp_copilot.mcp.llm_provider import (
     DEFAULT_ANTHROPIC_MODEL,
+    DEFAULT_GROQ_MODEL,
     LlmProviderConfigError,
     build_chat_model,
 )
@@ -129,28 +128,61 @@ def test_config_defaults_and_quote_stripping(monkeypatch: pytest.MonkeyPatch):
     assert settings.MCP_ENABLED is False
 
 
+def _install_fake_provider_module(
+    monkeypatch: pytest.MonkeyPatch,
+    module_name: str,
+    class_name: str,
+) -> type:
+    """Registers a lightweight stub provider SDK in `sys.modules` to keep unit tests sub-millisecond."""
+
+    class _FakeProviderChatModel:
+        def __init__(self, *, api_key: str, model: str, **kwargs: Any) -> None:
+            self.api_key = api_key
+            self.model = model
+            self.kwargs = kwargs
+
+    _FakeProviderChatModel.__name__ = class_name
+    fake_mod = types.ModuleType(module_name)
+    setattr(fake_mod, class_name, _FakeProviderChatModel)
+    monkeypatch.setitem(sys.modules, module_name, fake_mod)
+    return _FakeProviderChatModel
+
+
 def test_build_chat_model_google_default(monkeypatch: pytest.MonkeyPatch):
+    FakeGoogle = _install_fake_provider_module(
+        monkeypatch, "langchain_google_genai", "ChatGoogleGenerativeAI"
+    )
+
     monkeypatch.setattr(settings, "CHAT_LLM_PROVIDER", "google")
     monkeypatch.setattr(settings, "CHAT_LLM_MODEL", "")
     monkeypatch.setattr(settings, "GEMINI_API_KEY", "test-gemini-key")
     monkeypatch.setattr(settings, "GEMINI_MODEL", "gemini-3.5-flash-lite")
 
     model = build_chat_model()
-    assert isinstance(model, ChatGoogleGenerativeAI)
+    assert isinstance(model, FakeGoogle)
     assert model.model == "gemini-3.5-flash-lite"
+    assert model.api_key == "test-gemini-key"
 
 
 def test_build_chat_model_groq_and_anthropic(monkeypatch: pytest.MonkeyPatch):
+    FakeGroq = _install_fake_provider_module(monkeypatch, "langchain_groq", "ChatGroq")
+    FakeAnthropic = _install_fake_provider_module(
+        monkeypatch, "langchain_anthropic", "ChatAnthropic"
+    )
+
     monkeypatch.setattr(settings, "GROQ_API_KEY", "test-groq-key")
     monkeypatch.setattr(settings, "ANTHROPIC_API_KEY", "test-anthropic-key")
     monkeypatch.setattr(settings, "CHAT_LLM_MODEL", "")
 
     groq_model = build_chat_model(provider="groq")
-    assert isinstance(groq_model, ChatGroq)
+    assert isinstance(groq_model, FakeGroq)
+    assert groq_model.model == DEFAULT_GROQ_MODEL
+    assert groq_model.api_key == "test-groq-key"
 
     anth_model = build_chat_model(provider="anthropic")
-    assert isinstance(anth_model, ChatAnthropic)
+    assert isinstance(anth_model, FakeAnthropic)
     assert anth_model.model == DEFAULT_ANTHROPIC_MODEL
+    assert anth_model.api_key == "test-anthropic-key"
 
 
 def test_build_chat_model_anthropic_missing_key_fails_closed(monkeypatch: pytest.MonkeyPatch):
@@ -473,10 +505,14 @@ async def test_stream_chat_provider_error_scrubs_secrets(monkeypatch: pytest.Mon
 # ─── 6. POST /v1/erp/chat/stream SSE Integration via TestClient ───────────────
 
 
-def test_post_erp_chat_stream_sse_integration_via_testclient(monkeypatch: pytest.MonkeyPatch):
-    paths = app.openapi()["paths"]
-    assert "/v1/erp/chat/stream" in paths
-    assert "/v1/search/stream" in paths
+def test_post_erp_chat_stream_sse_integration_via_testclient(
+    monkeypatch: pytest.MonkeyPatch,
+    registered_paths: set[str],
+):
+    from src.main import app
+
+    assert "/v1/erp/chat/stream" in registered_paths
+    assert "/v1/search/stream" in registered_paths
 
     async def _fake_stream_chat(payload: ErpChatStreamRequest, **kwargs: Any):
         assert payload.query == "اشرح لي المبيعات وافتح الشاشة"
