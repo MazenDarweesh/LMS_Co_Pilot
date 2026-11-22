@@ -1031,3 +1031,110 @@ async def test_navigate_erp_screen_guards_history_bleed_and_preserves_anaphora()
     anaphora_req = mock_erp_anaphora.resolve_navigation.call_args.args[0]
     assert anaphora_req.user_message == "فواتير المبيعات"
 
+
+@pytest.mark.asyncio
+async def test_navigate_erp_screen_resolves_anaphora_fallback_and_blocks_stale_history():
+    """
+    When user says 'افتحها' with preceding conversation history:
+    1. Literal pronoun echo (target_screen='افتحها') falls back to the immediately preceding substantive turn.
+    2. Stale older navigation target ('الإذون') is blocked in favor of the immediately preceding turn.
+    3. Valid immediately-preceding resolution ('قيود اليومية') passes through unchanged.
+    """
+    prev_user = "إزاي أعمل قيد يومية متزن في النظام؟"
+    history = [
+        ChatHistoryMessage(role="user", content="افتح شاشة الاذون"),
+        ChatHistoryMessage(role="assistant", content="تم فتح اذون صرف بنجاح."),
+        ChatHistoryMessage(role="user", content=prev_user),
+        ChatHistoryMessage(
+            role="assistant",
+            content="لعمل قيد يومية متزن في شاشة القيود المحاسبية يجب أن يتساوى إجمالي المدين مع إجمالي الدائن.",
+        ),
+    ]
+    cands = [
+        NavCandidateIn(id="233", label="قيود اليومية", path=["الحسابات العامه"]),
+        NavCandidateIn(id="306", label="اذون صرف", path=["المخازن"]),
+    ]
+
+    for bad_target, suffix in [("افتحها", "literal"), ("الإذون", "stale")]:
+        fake_llm = _ScriptedFakeChatModel(
+            rounds=[
+                [
+                    AIMessageChunk(
+                        content="",
+                        tool_call_chunks=[
+                            {
+                                "name": "navigate_erp_screen",
+                                "args": json.dumps({"target_screen": bad_target}, ensure_ascii=False),
+                                "id": f"call_ana_{suffix}",
+                                "index": 0,
+                            }
+                        ],
+                    )
+                ]
+            ]
+        )
+        mock_erp = AsyncMock()
+        mock_erp.resolve_navigation.return_value = NavResolution(
+            decision="go",
+            candidates=[NavScored(id="233", confidence=0.95, reason="قيود اليومية")],
+            intent="navigate",
+            source="lexical",
+        )
+        svc = UnifiedChatService(model_factory=lambda **_: fake_llm, erp_svc=mock_erp)
+        _ = [
+            ev
+            async for ev in svc.stream_chat(
+                ErpChatStreamRequest(
+                    query="افتحها",
+                    history=history,
+                    candidates=cands,
+                    thread_id=f"test_ana_{suffix}_{int(time.time() * 1000)}",
+                    trace_id=f"trc_ana_{suffix}",
+                )
+            )
+        ]
+        nav_req = mock_erp.resolve_navigation.call_args.args[0]
+        assert nav_req.user_message == prev_user
+
+    # Valid resolution matching immediately preceding turn must pass through untouched
+    fake_good_llm = _ScriptedFakeChatModel(
+        rounds=[
+            [
+                AIMessageChunk(
+                    content="",
+                    tool_call_chunks=[
+                        {
+                            "name": "navigate_erp_screen",
+                            "args": '{"target_screen": "قيود اليومية"}',
+                            "id": "call_ana_good",
+                            "index": 0,
+                        }
+                    ],
+                )
+            ]
+        ]
+    )
+    mock_erp_good = AsyncMock()
+    mock_erp_good.resolve_navigation.return_value = NavResolution(
+        decision="go",
+        candidates=[NavScored(id="233", confidence=0.98, reason="قيود اليومية")],
+        intent="navigate",
+        source="lexical",
+    )
+    svc_good = UnifiedChatService(model_factory=lambda **_: fake_good_llm, erp_svc=mock_erp_good)
+    _ = [
+        ev
+        async for ev in svc_good.stream_chat(
+            ErpChatStreamRequest(
+                query="افتحها",
+                history=history,
+                candidates=cands,
+                thread_id=f"test_ana_good_{int(time.time() * 1000)}",
+                trace_id="trc_ana_good",
+            )
+        )
+    ]
+    good_req = mock_erp_good.resolve_navigation.call_args.args[0]
+    assert good_req.user_message == "قيود اليومية"
+
+

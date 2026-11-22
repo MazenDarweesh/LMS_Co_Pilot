@@ -285,11 +285,52 @@ def _content_stems(text: str) -> set[str]:
     return stems
 
 
-def _resolve_effective_nav_query(req_query: str, target_screen: str) -> str:
+def _extract_last_substantive_turn(
+    history: Sequence[ChatHistoryMessage],
+) -> tuple[str, str]:
+    """Returns `(last_user_content, last_assistant_content)` for the most recent substantive turn."""
+    last_user = ""
+    last_user_idx = -1
+    for idx in range(len(history) - 1, -1, -1):
+        item = history[idx]
+        content = (item.content or "").strip()
+        if item.role == "user" and content and _content_stems(content):
+            last_user = content
+            last_user_idx = idx
+            break
+
+    last_assistant = ""
+    if last_user_idx >= 0:
+        for idx in range(last_user_idx + 1, len(history)):
+            item = history[idx]
+            if item.role == "user":
+                break
+            content = (item.content or "").strip()
+            if item.role == "assistant" and content:
+                last_assistant = content
+                break
+    else:
+        for idx in range(len(history) - 1, -1, -1):
+            item = history[idx]
+            content = (item.content or "").strip()
+            if item.role == "assistant" and content and _content_stems(content):
+                last_assistant = content
+                break
+
+    return last_user, last_assistant
+
+
+def _resolve_effective_nav_query(
+    req_query: str,
+    target_screen: str,
+    history: Sequence[ChatHistoryMessage] = (),
+) -> str:
     """
-    Guards `navigate_erp_screen` against LLM translation or conversation-history bleed
-    (e.g., forwarding 'فاتورة المبيعات' when the user actually asked 'عايز افتح شاشة الفواتير'),
-    while allowing genuine anaphoric references (e.g., 'افتحها' -> LLM-resolved target).
+    Guards `navigate_erp_screen` against:
+    1. LLM English translation or conversation-history bleed on explicit requests
+       (e.g., forwarding 'فاتورة المبيعات' when user asked 'عايز افتح شاشة الفواتير').
+    2. Literal pronoun echo (e.g., 'افتحها') or jumping back to stale older nav turns
+       when the immediately preceding substantive turn discussed a different topic.
     """
     raw_q = (req_query or "").strip().lstrip(">").strip()
     raw_t = (target_screen or "").strip()
@@ -300,8 +341,17 @@ def _resolve_effective_nav_query(req_query: str, target_screen: str) -> str:
     if _has_arabic(raw_q):
         q_stems = _content_stems(raw_q)
         t_stems = _content_stems(raw_t)
-        if q_stems and (not t_stems or not t_stems.issubset(q_stems)):
-            return raw_q[:500]
+        if q_stems:
+            if not t_stems or not t_stems.issubset(q_stems):
+                return raw_q[:500]
+        elif history:
+            last_user, last_assistant = _extract_last_substantive_turn(history)
+            prev_turn_stems = (
+                (_content_stems(last_user) if last_user else set())
+                | (_content_stems(last_assistant) if last_assistant else set())
+            )
+            if prev_turn_stems and (not t_stems or not (t_stems & prev_turn_stems)):
+                return (last_user or last_assistant).strip()[:500]
     return (raw_t or raw_q)[:500]
 
 
@@ -536,7 +586,7 @@ class UnifiedChatService:
             effective_candidates = list(req.candidates) if req.candidates else _build_catalog_nav_candidates()
             active_screen = (req.active_screen_key or req.erp_key or "").strip()
             current_path = [active_screen] if active_screen else []
-            effective_query = _resolve_effective_nav_query(req.query, target_screen)
+            effective_query = _resolve_effective_nav_query(req.query, target_screen, req.history)
 
             if effective_candidates:
                 nav_req = NavRequest(
@@ -584,7 +634,9 @@ class UnifiedChatService:
                 name="navigate_erp_screen",
                 description=(
                     "Resolve and open an ERP screen when the user asks to open, go to, or switch to a screen. "
-                    "Always pass target_screen in the user's original Arabic wording without translating."
+                    "Pass target_screen in the user's original Arabic wording without translating. "
+                    "If the user only uses a pronoun (e.g., افتحها / افتحه / وديني ليها), NEVER pass the pronoun itself—"
+                    "resolve it to the Arabic screen name from the immediately preceding turn."
                 ),
             ),
         ]
