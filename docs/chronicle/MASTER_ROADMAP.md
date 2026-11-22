@@ -1,6 +1,6 @@
 ---
-last_synced_commit: "d0d865b"
-last_updated: "2026-11-17T15:31:00+02:00"
+last_synced_commit: "e04c0ac"
+last_updated: "2026-11-22T12:40:00+02:00"
 active_milestone: "M13"
 total_milestones: 13
 completed_milestones: 12
@@ -8,7 +8,7 @@ completed_milestones: 12
 
 # 🗺️ LMS AI Co-Pilot: Master Roadmap & Architectural Chronicle
 
-> **Executive Overview:** This living chronicle records the end-to-end evolution of the **LMS AI Co-Pilot** — a production-grade Generative AI and RAG engine built for ERP and e-learning platforms. Rather than echoing raw git logs, this document tracks the **architectural tensions, trade-offs, proof of verification, and milestone progression** from Day 1 to final production deployment.
+> **Executive Overview:** This living chronicle records the end-to-end evolution of the **LMS AI Co-Pilot** — a production-grade Generative AI, Unified ERP Chat, Navigation, and RAG engine built for ERP and e-learning platforms. Rather than echoing raw git logs, this document tracks the **architectural tensions, trade-offs, proof of verification, and milestone progression** from Day 1 to production readiness.
 
 ---
 
@@ -27,27 +27,45 @@ completed_milestones: 12
 | **M09** | AI Ingestion Lifecycle State Machine & Resilient Auth | ✅ COMPLETED | 2026-09-18 -> 2026-09-20 | Lifecycle States (None->Queued->Processing->Completed/Failed), HMAC-SHA256 Webhooks, Zero-Hop Claims RBAC, Status API, Adaptive Quizzes & Resilient JWT | [M09 Dossier](milestones/M09_ai_lifecycle_adaptive_content.md) |
 | **M10** | Process Once Reference & Multi-Lesson Search | ✅ COMPLETED | 2026-09-21 -> 2026-09-29 | Deduplication (0s Fast Path), asyncio.gather, Reference-Counting Deletion, Cross-Module Multi-Lesson Search, Comparative Prompting & ERP CORS | [M10 Dossier](milestones/M10_process_once_reference_and_multi_lesson.md) |
 | **M11** | Autonomous ERP Agent Navigation & Progressive Form-Fill | ✅ COMPLETED | 2026-10-06 -> 2026-10-12 | Intent Navigation (go/ask/clarify) + Cascading Form Fill + SSE Grid Streaming | [M11 Dossier](milestones/M11_autonomous_erp_navigation_form_filling.md) |
-| **M12** | ERP Purchases v2.5.0 Waves (1–3) & Unified JSONL Telemetry | ✅ COMPLETED | 2026-10-13 -> 2026-11-16 | Strict Entity Resolver/Executor (Waves 1–3 `POPaidCurrancy`, `22 passed` backend, `108/108` Karma, `798.1 KB` bundle), JSONL Blackbox | [M12 Dossier](milestones/M12_erp_purchases_v250_waves.md) |
-| **M13** | Dynamic Pro MCP Integration (`Option B-Lite`) & Phase 0 Security | ⏳ IN PROGRESS (Phase 0 ✅ `DynamicProLearn`) | 2026-11-17 -> Present | Isolated `ErpSso` + one-time `jti` (`9/9 SecurityTests`), Clean ERP Bridge (`feat/erp-copilot-phase0-clean`), `LMS_CO_Pilot` MCP Client + 50-Q Eval Planned | [Roadmap SSOT](file:///e:/Mazen/DynamicProLearn/docs/ERP_COPILOT_ROADMAP.md) |
+| **M12** | ERP Purchases v2.5.0 Waves (1–3) & Unified JSONL Telemetry | ✅ COMPLETED | 2026-10-13 -> 2026-11-16 | Strict Entity Resolver/Executor (`ProjectID`, `SafeAccounId`, `POPaidCurrancy` — `22 passed` backend, `108/108` Karma, POIDs `13777–13780`), JSONL Blackbox | [M12 Dossier](milestones/M12_erp_purchases_v250_waves.md) |
+| **M13** | Dynamic Pro MCP Foundation, Unified Chat & 821-Screen Nav | ⏳ IN PROGRESS (Code Complete; Live MCP Cutover Pending) | 2026-11-17 -> Present | `ErpSso` + `jti` (`9/9 SecurityTests`), Encrypted MCP OAuth + 12 Read-Only Tools, `/v1/erp/chat/stream` + Prefix Cache + 503 Fallback, `<5ms` 821-Screen Fast-Path, `121` Key Collisions Fixed, `676.3 KB` Bundle (`150` Unit Tests Passed) | [M13 Dossier](milestones/M13_mcp_foundation_and_unified_chat.md) |
 
 ```text
 📊 Overall Project Milestones Progress:
-┌─────────────────────┬─────────┬─────────────┬────────────────────────┐
-│ Metric              │ Value   │ Target      │ Visual Bar             │
-├─────────────────────┼─────────┼─────────────┼────────────────────────┤
-│ Milestones Complete │ 11 / 11 │ 11 (Target) │ [████████████████████] │ 100.0%
-│ Evaluation Quality  │ 0.92    │ >= 0.80     │ [██████████████████░░] │ Passed
-│ Latency (Exact/Sem) │ <1ms    │ <= 25ms     │ [████████████████████] │ Production
-│ Streaming TTFT      │ <300ms  │ <= 500ms    │ [████████████████████] │ Production
-│ SLA Alert Coverage  │ 4/4     │ 4 rules     │ [████████████████████] │ Production
-└─────────────────────┴─────────┴─────────────┴────────────────────────┘
+┌──────────────────────────┬──────────┬─────────────┬────────────────────────┐
+│ Metric                   │ Value    │ Target      │ Visual Bar             │
+├──────────────────────────┼──────────┼─────────────┼────────────────────────┤
+│ Milestones Complete      │ 12 / 13  │ 13 (Active) │ [██████████████████░░] │ 92.3%
+│ Backend Unit Tests       │ 150 pass │ 100% pass   │ [████████████████████] │ Verified
+│ .NET SecurityTests       │ 9 / 9    │ 100% pass   │ [████████████████████] │ Verified
+│ 821-Screen Nav Fast-Path │ < 5ms    │ <= 50ms     │ [████████████████████] │ Production
+│ Element Bundle Size      │ 676.3 KB │ <= 800 KB   │ [█████████████████░░░] │ Production
+│ Ragas Faithfulness       │ 0.92     │ >= 0.80     │ [██████████████████░░] │ Passed
+└──────────────────────────┴──────────┴─────────────┴────────────────────────┘
 ```
+
+---
+
+## 🎯 Milestone Deliverables (M13 In Progress — Code Complete)
+
+* **Phase 0 ERP SSO Isolation (`DynamicProLearn`):** Dedicated `ErpSsoSettings` (`Issuer="ERPSystemAPI"`, `Audience="DynamicProLearn"`, 5-min lifetime) + one-time `jti` replay protection (`IMemoryCache`), verified by `tests/LearnDynamicPro.SecurityTests` (`9/9 Passed`).
+* **Streamable HTTP MCP Client Foundation (`src/services/erp_copilot/mcp/`):** Fernet-encrypted per-`(tenant_id, user_id)` OAuth + PKCE tables in PostgreSQL (`oauth_store.py`), 12-tool read-only/knowledge allowlist (`client_factory.py`), hard block on 4 mutation tools (`commit_*`, `restore_word_template`), `12,000`-char `read_page` cap, and strict No-MCP honesty guard (`MCP_ENABLED=False`).
+* **Unified General Chat Engine (`POST /v1/erp/chat/stream`):** Multi-provider factory (`google` / `groq` / `anthropic`), static `SystemMessage` prefix caching + Anthropic `ephemeral` breakpoints, automatic `503`/`429` fallback, 1-round pure navigation replies, deferred negative-RAG source suppression, MCP-aware `search_lms_lessons` description, LLM history-bleed guard, and Arabic pronoun/anaphora fallback (`_extract_last_substantive_turn`).
+* **Universal 821-Screen Deterministic Nav Fast-Path & Widget Hardening:** `forms_catalog_service.py` resolves all 121 colliding `screen_key` entries by primary module priority (`Sales Types` -> `244` never `6055`); `erp_service.py` adds `302`/`303` payment/receipt voucher synonyms and tightens `bilingual_bonus`; `nav-candidate-scanner.ts` prioritizes `bridge.listScreens()` over `.dp-hdr__tab` tabs and ignores synthetic `screen-<id>` placeholders. Element bundle slimmed to **`676.3 KB`**.
+* **Verification:** **`150 passed in 88.43s`** (`pytest tests/unit/`), **`19 / 19 SUCCESS`** targeted Karma nav+chat specs, **`tsc` Exit `0`**, **`9 / 9`** `.NET` SecurityTests, and live log verification (`session_20261119_155539_4j7m.jsonl`).
+
+---
+
+## 🎯 Milestone Deliverables (M12 Completed)
+
+* **Purchases v2.5.0 Waves 1–3 (`DynamicProLearn` + `LMS_CO_Pilot`):** Strict Arabic entity resolution, safe header sequence (`POSetting -> CurrancyID -> SupplierID -> StoreID -> ProjectID -> SafeAccounId`), and Wave 3 `POPaidCurrancy` cash/partial/over-payment settlement verified live (`POIDs 13777–13780`) before archiving DOM/v250 automation in favor of MCP Option B-Lite.
+* **Unified Blackbox JSONL Telemetry (`POST /v1/erp/telemetry`):** Correlates browser `BROWSER.*` and backend events by `trace_id` inside rotating JSONL logs with secret scrubbing.
 
 ---
 
 ## 🎯 Milestone Deliverables (M11 Completed)
 
-* **Autonomous ERP Navigation Engine (`POST /v1/erp/navigation/resolve`):** Agentic screen destination resolver combining candidate fuzzy lexical pre-filtering with Gemini structured reranking. Evaluates deterministic decision thresholds (`ERP_NAV_GO_THRESHOLD = 0.80`, `GAP = 0.25`, `CLARIFY = 0.30`) to output tri-state decisions: `go` for instant screen navigation, `ask` for disambiguating between top 2-3 screens with user-friendly reasons, and `clarify` for ambiguous or off-topic prompts. Enforces strict anti-hallucination ID boundaries.
+* **Autonomous ERP Navigation Engine (`POST /v1/erp/navigation/resolve`):** Agentic screen destination resolver combining candidate fuzzy lexical pre-filtering with Gemini structured reranking. Evaluates deterministic decision thresholds (`ERP_NAV_GO_THRESHOLD = 0.80`, `GAP = 0.20`, `CLARIFY = 0.30`) to output tri-state decisions: `go` for instant screen navigation, `ask` for disambiguating between top 2-3 screens with user-friendly reasons, and `clarify` for ambiguous or off-topic prompts. Enforces strict anti-hallucination ID boundaries.
 * **Progressive Cascading Leftover Form-Fill (`POST /v1/erp/form-fill/resolve-leftover`):** Progressive resolution engine matching newly exposed dynamic fields against previously extracted AI context and original user message. Skips disabled/read-only inputs and enforces strict options list verification, safely diverting unknown values to `ask_user` rather than corrupting ERP state.
 * **Real-Time AI Form & Table Grid Streaming (`event: form_fill` in `POST /v1/search/stream`):** Integrated early extraction heuristic and LLM fallback into SSE stream. Emits structured `event: form_fill` with scalar `fields` and multi-row table line items (`rows`) ahead of answer tokens, with cash shorthand (`$TOTAL`) heuristics and cache bypass capability for instant Angular UI form rendering.
 * **Docker Packaging & PyTorch CPU-Only Footprint Optimization:** Streamlined Docker container leveraging PyTorch CPU-only wheels (`--extra-index-url https://download.pytorch.org/whl/cpu`), eliminating GPU dependencies, trimming container footprint, and routing via the external shared bridge `lms-network`.
