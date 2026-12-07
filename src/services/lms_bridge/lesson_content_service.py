@@ -1,8 +1,10 @@
 import asyncio
 import json
+import random
 import time
 import structlog
 from google import genai
+from google.genai import errors as genai_errors
 from google.genai import types
 from qdrant_client.models import Filter, FieldCondition, MatchValue
 
@@ -14,10 +16,66 @@ from src.core.metrics import record_content_generation_duration, record_token_us
 
 logger = structlog.get_logger()
 
+_TRANSIENT_GEMINI_MARKERS = (
+    "503",
+    "unavailable",
+    "429",
+    "resource_exhausted",
+    "high demand",
+    "overloaded",
+    "deadline_exceeded",
+)
+
+
+def _is_transient_gemini_error(exc: BaseException) -> bool:
+    """Return True when a Gemini API exception is transient and safe to retry."""
+    if isinstance(exc, genai_errors.ServerError):
+        return True
+    if isinstance(exc, genai_errors.ClientError) and getattr(exc, "code", None) in (408, 429):
+        return True
+    msg = str(exc).lower()
+    return any(marker in msg for marker in _TRANSIENT_GEMINI_MARKERS)
+
+
 # Assuming a simple dependency initialization, typical for FastAPI services.
 class LessonContentService:
     def __init__(self):
         self._gemini_client = genai.Client(api_key=settings.GEMINI_API_KEY)
+
+    async def _generate_content_with_retry(
+        self,
+        *,
+        prompt: str,
+        config: types.GenerateContentConfig,
+        operation: str,
+        lesson_id: str,
+        max_attempts: int = 4,
+        base_delay: float = 1.5,
+    ):
+        """Call Gemini generate_content with exponential backoff on transient 503/429 spikes."""
+        for attempt in range(1, max_attempts + 1):
+            try:
+                return await asyncio.to_thread(
+                    self._gemini_client.models.generate_content,
+                    model=settings.GEMINI_MODEL,
+                    contents=prompt,
+                    config=config,
+                )
+            except Exception as exc:
+                if _is_transient_gemini_error(exc) and attempt < max_attempts:
+                    delay = base_delay * (2 ** (attempt - 1)) + random.uniform(0.0, 0.5)
+                    logger.warning(
+                        "Transient Gemini error during content generation; retrying",
+                        operation=operation,
+                        lesson_id=lesson_id,
+                        attempt=attempt,
+                        max_attempts=max_attempts,
+                        delay_seconds=round(delay, 2),
+                        error=str(exc),
+                    )
+                    await asyncio.sleep(delay)
+                    continue
+                raise
 
     async def generate_quiz(self, lesson_id: str, num_questions: int = 5) -> GeneratedQuiz:
         """
@@ -67,16 +125,16 @@ class LessonContentService:
             chunked_context=context_str
         )
         
-        # 4. الاستدعاء عبر asyncio.to_thread
-        response = await asyncio.to_thread(
-            self._gemini_client.models.generate_content,
-            model=settings.GEMINI_MODEL,
-            contents=prompt,
+        # 4. الاستدعاء عبر asyncio.to_thread مع إعادة المحاولة التلقائية عند 503/429
+        response = await self._generate_content_with_retry(
+            prompt=prompt,
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
                 temperature=0.3, # درجة حرارة منخفضة لضمان الدقة
                 response_schema=GeneratedQuiz.model_json_schema()
-            )
+            ),
+            operation="quiz",
+            lesson_id=lesson_id,
         )
         
         try:
@@ -141,15 +199,15 @@ class LessonContentService:
             context_chunks=context_str
         )
         
-        response = await asyncio.to_thread(
-            self._gemini_client.models.generate_content,
-            model=settings.GEMINI_MODEL,
-            contents=prompt,
+        response = await self._generate_content_with_retry(
+            prompt=prompt,
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
                 temperature=0.4,
                 response_schema=GeneratedSummary.model_json_schema()
-            )
+            ),
+            operation="summary",
+            lesson_id=lesson_id,
         )
         
         try:

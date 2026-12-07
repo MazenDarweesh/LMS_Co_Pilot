@@ -1174,3 +1174,18 @@ async def test_navigate_erp_screen_resolves_anaphora_fallback_and_blocks_stale_h
     assert good_req.user_message == "قيود اليومية"
 
 
+def test_is_no_info_answer_blocks_source_leakage_for_arabic_negations():
+    from src.services.erp_copilot.mcp.chat_service import _is_no_info_answer
+
+    assert _is_no_info_answer(
+        "عذراً، لا توفر النصوص التدريبية المقدمة معلومات حول خطوات إنشاء فاتورة بيع مباشرة [1, 2, 3, 4]."
+    ) is True
+    assert _is_no_info_answer(
+        "بما أن محتوى التدريبات الحالي المتاح يركز على نظام معاملات الألبان، فإن الخطوات التفصيلية لإنشاء فاتورة بيع مباشرة غير متوفرة في الملفات التدريبية الحالية [1]."
+    ) is True
+    assert _is_no_info_answer(
+        "لإنشاء فاتورة بيع مباشرة، انتقل إلى شاشة فاتورة البيع واختر العميل [1]."
+    ) is False
+
+
+
